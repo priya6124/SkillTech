@@ -55,3 +55,18 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Visual Studio
+.vs/
+**/.vs/
+ 
+# Build folders
+bin/
+obj/
+ 
+# User-specific files
+*.user
+*.suo
+ 
+# Logs
+*.log

@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="skilltech.client/skilltech.client.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+  <Project Path="SkillTech.Server/SkillTech.Server.csproj" />
+</Solution>
