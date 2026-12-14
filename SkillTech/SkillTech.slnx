@@ -4,4 +4,6 @@
     <Deploy />
   </Project>
   <Project Path="SkillTech.Server/SkillTech.Server.csproj" />
+  <Project Path="tests/SkillTech.UnitTests/SkillTech.UnitTests.csproj" />
+  <Project Path="tests/SkillTech.IntegrationTests/SkillTech.IntegrationTests.csproj" />
 </Solution>
