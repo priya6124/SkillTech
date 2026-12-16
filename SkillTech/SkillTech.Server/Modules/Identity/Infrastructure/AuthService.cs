@@ -36,37 +36,18 @@ public sealed class AuthService : IAuthService
         _clock = clock;
     }
 
-    public async Task<AuthResponse> RegisterAsync(
+    public Task<AuthResponse> RegisterAsync(
+        RegisterRequest request,
+        CancellationToken cancellationToken = default) =>
+        RegisterStudentAsync(request, cancellationToken);
+
+    public async Task<AuthResponse> RegisterStudentAsync(
         RegisterRequest request,
         CancellationToken cancellationToken = default)
     {
-        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        var existingUser = await _userManager.FindByEmailAsync(normalizedEmail);
-        if (existingUser is not null)
-        {
-            throw new AppException(AppError.Conflict("EMAIL_ALREADY_REGISTERED", "An account with this email already exists."));
-        }
+        var user = await CreateUserAccountAsync(request, TrainerApprovalStatus.None, cancellationToken);
 
-        var now = _clock.UtcNow;
-        var user = new ApplicationUser
-        {
-            UserName = normalizedEmail,
-            Email = normalizedEmail,
-            DisplayName = request.DisplayName.Trim(),
-            PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim(),
-            TimeZoneId = string.IsNullOrWhiteSpace(request.TimeZoneId) ? "UTC" : request.TimeZoneId.Trim(),
-            IsActive = true,
-            CreatedAtUtc = now,
-            UpdatedAtUtc = now
-        };
-
-        var createResult = await _userManager.CreateAsync(user, request.Password);
-        if (!createResult.Succeeded)
-        {
-            throw ToValidationException("REGISTRATION_FAILED", "User registration failed.", createResult.Errors);
-        }
-
-        // Self-registration always assigns the non-privileged Student role.
+        // Public student registration always assigns the non-privileged Student role.
         if (!await _roleManager.RoleExistsAsync(RoleNames.Student))
         {
             await _roleManager.CreateAsync(new ApplicationRole(RoleNames.Student, "Default learner role"));
@@ -78,39 +59,35 @@ public sealed class AuthService : IAuthService
             throw ToValidationException("ROLE_ASSIGNMENT_FAILED", "Failed to assign default role.", roleResult.Errors);
         }
 
-        var verificationToken = await _userManager.GenerateEmailConfirmationTokenAsync(user);
-        await _tokenNotifier.SendContactVerificationAsync(user, verificationToken, cancellationToken);
-
         return await IssueAuthResponseAsync(user, [RoleNames.Student], Guid.NewGuid(), cancellationToken);
     }
 
-    public async Task<AuthResponse> LoginAsync(
-        LoginRequest request,
+    public async Task<TrainerRegistrationResponse> RegisterTrainerAsync(
+        RegisterRequest request,
         CancellationToken cancellationToken = default)
     {
-        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        var user = await _userManager.FindByEmailAsync(normalizedEmail);
-        if (user is null || !user.IsActive)
-        {
-            throw new AppException(AppError.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password."));
-        }
+        // Pending trainers receive no roles and no tokens until an Admin approves them.
+        var user = await CreateUserAccountAsync(request, TrainerApprovalStatus.Pending, cancellationToken);
 
-        if (await _userManager.IsLockedOutAsync(user))
-        {
-            throw new AppException(AppError.Unauthorized("ACCOUNT_LOCKED", "Account is temporarily locked due to failed login attempts."));
-        }
-
-        var passwordValid = await _userManager.CheckPasswordAsync(user, request.Password);
-        if (!passwordValid)
-        {
-            await _userManager.AccessFailedAsync(user);
-            throw new AppException(AppError.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password."));
-        }
-
-        await _userManager.ResetAccessFailedCountAsync(user);
-        var roles = (await _userManager.GetRolesAsync(user)).ToArray();
-        return await IssueAuthResponseAsync(user, roles, Guid.NewGuid(), cancellationToken);
+        return new TrainerRegistrationResponse(
+            IdentityUserMapper.ToSummaryDto(user, []),
+            "Trainer registration submitted and is pending administrator approval.");
     }
+
+    public Task<AuthResponse> LoginAsync(
+        LoginRequest request,
+        CancellationToken cancellationToken = default) =>
+        AuthenticateUserAsync(request, requiredRole: null, requireApprovedTrainer: false, cancellationToken);
+
+    public Task<AuthResponse> LoginStudentAsync(
+        LoginRequest request,
+        CancellationToken cancellationToken = default) =>
+        AuthenticateUserAsync(request, requiredRole: RoleNames.Student, requireApprovedTrainer: false, cancellationToken);
+
+    public Task<AuthResponse> LoginTrainerAsync(
+        LoginRequest request,
+        CancellationToken cancellationToken = default) =>
+        AuthenticateUserAsync(request, requiredRole: RoleNames.Trainer, requireApprovedTrainer: true, cancellationToken);
 
     public async Task<AuthResponse> RefreshAsync(
         RefreshTokenRequest request,
@@ -157,6 +134,11 @@ public sealed class AuthService : IAuthService
             throw new AppException(AppError.Unauthorized("ACCOUNT_INACTIVE", "Account is inactive or unavailable."));
         }
 
+        if (user.TrainerApprovalStatus is TrainerApprovalStatus.Pending or TrainerApprovalStatus.Rejected)
+        {
+            throw new AppException(AppError.Forbidden(ErrorCodes.TrainerNotApproved, "Trainer account is not approved."));
+        }
+
         var roles = (await _userManager.GetRolesAsync(user)).ToArray();
         var (rawNewRefresh, newRefreshHash, newRefreshExpiresAt) = CreateRefreshTokenEntity(user.Id, storedToken.TokenFamilyId, now);
 
@@ -172,7 +154,7 @@ public sealed class AuthService : IAuthService
             accessExpiresAt,
             rawNewRefresh,
             newRefreshExpiresAt,
-            MapUserSummary(user, roles));
+            IdentityUserMapper.ToSummaryDto(user, roles));
     }
 
     public async Task LogoutAsync(
@@ -266,6 +248,112 @@ public sealed class AuthService : IAuthService
         return new OperationMessageDto("Contact verified successfully.");
     }
 
+    private async Task<ApplicationUser> CreateUserAccountAsync(
+        RegisterRequest request,
+        TrainerApprovalStatus approvalStatus,
+        CancellationToken cancellationToken)
+    {
+        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+        var existingUser = await _userManager.FindByEmailAsync(normalizedEmail);
+        if (existingUser is not null)
+        {
+            throw new AppException(AppError.Conflict("EMAIL_ALREADY_REGISTERED", "An account with this email already exists."));
+        }
+
+        var now = _clock.UtcNow;
+        var user = new ApplicationUser
+        {
+            UserName = normalizedEmail,
+            Email = normalizedEmail,
+            DisplayName = request.DisplayName.Trim(),
+            PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim(),
+            TimeZoneId = string.IsNullOrWhiteSpace(request.TimeZoneId) ? "UTC" : request.TimeZoneId.Trim(),
+            IsActive = true,
+            TrainerApprovalStatus = approvalStatus,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+
+        var createResult = await _userManager.CreateAsync(user, request.Password);
+        if (!createResult.Succeeded)
+        {
+            throw ToValidationException("REGISTRATION_FAILED", "User registration failed.", createResult.Errors);
+        }
+
+        var verificationToken = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+        await _tokenNotifier.SendContactVerificationAsync(user, verificationToken, cancellationToken);
+
+        return user;
+    }
+
+    private async Task<AuthResponse> AuthenticateUserAsync(
+        LoginRequest request,
+        string? requiredRole,
+        bool requireApprovedTrainer,
+        CancellationToken cancellationToken)
+    {
+        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+        var user = await _userManager.FindByEmailAsync(normalizedEmail);
+        if (user is null || !user.IsActive)
+        {
+            throw new AppException(AppError.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password."));
+        }
+
+        if (await _userManager.IsLockedOutAsync(user))
+        {
+            throw new AppException(AppError.Unauthorized("ACCOUNT_LOCKED", "Account is temporarily locked due to failed login attempts."));
+        }
+
+        var passwordValid = await _userManager.CheckPasswordAsync(user, request.Password);
+        if (!passwordValid)
+        {
+            await _userManager.AccessFailedAsync(user);
+            throw new AppException(AppError.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password."));
+        }
+
+        await _userManager.ResetAccessFailedCountAsync(user);
+        var roles = (await _userManager.GetRolesAsync(user)).ToArray();
+
+        EnsureTrainerApprovalAndRoleAccess(user, roles, requiredRole, requireApprovedTrainer);
+
+        return await IssueAuthResponseAsync(user, roles, Guid.NewGuid(), cancellationToken);
+    }
+
+    private static void EnsureTrainerApprovalAndRoleAccess(
+        ApplicationUser user,
+        IReadOnlyCollection<string> roles,
+        string? requiredRole,
+        bool requireApprovedTrainer)
+    {
+        if (user.TrainerApprovalStatus == TrainerApprovalStatus.Pending)
+        {
+            throw new AppException(AppError.Forbidden(
+                ErrorCodes.TrainerNotApproved,
+                "Your trainer registration is pending administrator approval."));
+        }
+
+        if (user.TrainerApprovalStatus == TrainerApprovalStatus.Rejected)
+        {
+            throw new AppException(AppError.Forbidden(
+                "TRAINER_REJECTED",
+                "Your trainer registration has been rejected."));
+        }
+
+        if (requireApprovedTrainer && user.TrainerApprovalStatus != TrainerApprovalStatus.Approved)
+        {
+            throw new AppException(AppError.Forbidden(
+                ErrorCodes.TrainerNotApproved,
+                "Account is not an approved trainer."));
+        }
+
+        if (requiredRole is not null && !roles.Contains(requiredRole, StringComparer.Ordinal))
+        {
+            throw new AppException(AppError.Forbidden(
+                "ROLE_ACCESS_DENIED",
+                $"Access denied. User does not have the required {requiredRole} role."));
+        }
+    }
+
     private async Task<AuthResponse> IssueAuthResponseAsync(
         ApplicationUser user,
         IReadOnlyCollection<string> roles,
@@ -283,7 +371,7 @@ public sealed class AuthService : IAuthService
             accessExpiresAt,
             rawRefresh,
             refreshExpiresAt,
-            MapUserSummary(user, roles));
+            IdentityUserMapper.ToSummaryDto(user, roles));
     }
 
     private (string RawToken, string TokenHash, DateTimeOffset ExpiresAtUtc) CreateRefreshTokenEntity(
@@ -320,16 +408,4 @@ public sealed class AuthService : IAuthService
 
         return new AppException(AppError.Validation(code, message), errors);
     }
-
-    private static UserSummaryDto MapUserSummary(ApplicationUser user, IReadOnlyCollection<string> roles) =>
-        new(
-            user.Id,
-            user.Email ?? string.Empty,
-            user.DisplayName,
-            user.PhoneNumber,
-            user.TimeZoneId,
-            user.IsActive,
-            user.EmailConfirmed,
-            roles,
-            user.CreatedAtUtc);
 }

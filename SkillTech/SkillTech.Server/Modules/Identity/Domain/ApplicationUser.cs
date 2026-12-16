@@ -11,6 +11,10 @@ public class ApplicationUser : IdentityUser
     public bool IsActive { get; set; } = true;
     public string TimeZoneId { get; set; } = "UTC";
     public DateTimeOffset? ContactVerifiedAtUtc { get; set; }
+    public TrainerApprovalStatus TrainerApprovalStatus { get; set; } = TrainerApprovalStatus.None;
+    public DateTimeOffset? TrainerReviewedAtUtc { get; set; }
+    public string? TrainerReviewedByUserId { get; set; }
+    public string? TrainerRejectionReason { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; }
 }

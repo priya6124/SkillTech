@@ -13,17 +13,20 @@ public sealed class UserManagementService : IUserManagementService
     private const int MaxPageSize = 100;
 
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly IdentityDbContext _dbContext;
     private readonly ICurrentUser _currentUser;
     private readonly IClock _clock;
 
     public UserManagementService(
         UserManager<ApplicationUser> userManager,
+        RoleManager<ApplicationRole> roleManager,
         IdentityDbContext dbContext,
         ICurrentUser currentUser,
         IClock clock)
     {
         _userManager = userManager;
+        _roleManager = roleManager;
         _dbContext = dbContext;
         _currentUser = currentUser;
         _clock = clock;
@@ -49,7 +52,7 @@ public sealed class UserManagementService : IUserManagementService
         foreach (var user in users)
         {
             var roles = (await _userManager.GetRolesAsync(user)).ToArray();
-            result.Add(MapUserSummary(user, roles));
+            result.Add(IdentityUserMapper.ToSummaryDto(user, roles));
         }
 
         return result;
@@ -65,7 +68,7 @@ public sealed class UserManagementService : IUserManagementService
             ?? throw new AppException(AppError.NotFound("USER_NOT_FOUND", "User was not found."));
 
         var roles = (await _userManager.GetRolesAsync(user)).ToArray();
-        return MapUserSummary(user, roles);
+        return IdentityUserMapper.ToSummaryDto(user, roles);
     }
 
     public async Task<UserSummaryDto> UpdateUserAsync(
@@ -103,7 +106,7 @@ public sealed class UserManagementService : IUserManagementService
         }
 
         var roles = (await _userManager.GetRolesAsync(user)).ToArray();
-        return MapUserSummary(user, roles);
+        return IdentityUserMapper.ToSummaryDto(user, roles);
     }
 
     public async Task<UserSummaryDto> UpdateUserStatusAsync(
@@ -111,10 +114,7 @@ public sealed class UserManagementService : IUserManagementService
         UpdateUserStatusRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!_currentUser.Roles.Contains(RoleNames.Admin))
-        {
-            throw new AppException(AppError.Forbidden("FORBIDDEN", "Only administrators can change user status."));
-        }
+        EnsureAdmin();
 
         var user = await _userManager.FindByIdAsync(userId)
             ?? throw new AppException(AppError.NotFound("USER_NOT_FOUND", "User was not found."));
@@ -125,22 +125,134 @@ public sealed class UserManagementService : IUserManagementService
 
         if (!request.IsActive)
         {
-            var activeTokens = await _dbContext.RefreshTokens
-                .Where(rt => rt.UserId == user.Id && rt.RevokedAtUtc == null)
-                .ToListAsync(cancellationToken);
-
-            var now = _clock.UtcNow;
-            foreach (var token in activeTokens)
-            {
-                token.RevokedAtUtc = now;
-                token.RevokedReason = "Account deactivated";
-            }
-
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await RevokeActiveRefreshTokensAsync(user.Id, "Account deactivated", cancellationToken);
         }
 
         var roles = (await _userManager.GetRolesAsync(user)).ToArray();
-        return MapUserSummary(user, roles);
+        return IdentityUserMapper.ToSummaryDto(user, roles);
+    }
+
+    public async Task<UserSummaryDto> ApproveTrainerAsync(
+        string userId,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdmin();
+
+        var user = await _userManager.FindByIdAsync(userId)
+            ?? throw new AppException(AppError.NotFound("USER_NOT_FOUND", "User was not found."));
+
+        if (user.TrainerApprovalStatus == TrainerApprovalStatus.None)
+        {
+            throw new AppException(AppError.Validation(
+                "INVALID_TRAINER_APPLICATION",
+                "This user has not submitted a trainer registration."));
+        }
+
+        var now = _clock.UtcNow;
+        user.TrainerApprovalStatus = TrainerApprovalStatus.Approved;
+        user.TrainerReviewedAtUtc = now;
+        user.TrainerReviewedByUserId = _currentUser.UserId;
+        user.TrainerRejectionReason = null;
+        user.UpdatedAtUtc = now;
+
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            var errors = updateResult.Errors.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray());
+            throw new AppException(AppError.Validation("TRAINER_APPROVAL_FAILED", "Failed to update trainer status."), errors);
+        }
+
+        if (!await _roleManager.RoleExistsAsync(RoleNames.Trainer))
+        {
+            await _roleManager.CreateAsync(new ApplicationRole(RoleNames.Trainer, "Approved trainer role"));
+        }
+
+        if (!await _userManager.IsInRoleAsync(user, RoleNames.Trainer))
+        {
+            var roleResult = await _userManager.AddToRoleAsync(user, RoleNames.Trainer);
+            if (!roleResult.Succeeded)
+            {
+                var errors = roleResult.Errors.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray());
+                throw new AppException(AppError.Validation("ROLE_ASSIGNMENT_FAILED", "Failed to assign Trainer role."), errors);
+            }
+        }
+
+        var roles = (await _userManager.GetRolesAsync(user)).ToArray();
+        return IdentityUserMapper.ToSummaryDto(user, roles);
+    }
+
+    public async Task<UserSummaryDto> RejectTrainerAsync(
+        string userId,
+        RejectTrainerRequest? request = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdmin();
+
+        var user = await _userManager.FindByIdAsync(userId)
+            ?? throw new AppException(AppError.NotFound("USER_NOT_FOUND", "User was not found."));
+
+        if (user.TrainerApprovalStatus == TrainerApprovalStatus.None)
+        {
+            throw new AppException(AppError.Validation(
+                "INVALID_TRAINER_APPLICATION",
+                "This user has not submitted a trainer registration."));
+        }
+
+        var now = _clock.UtcNow;
+        user.TrainerApprovalStatus = TrainerApprovalStatus.Rejected;
+        user.TrainerReviewedAtUtc = now;
+        user.TrainerReviewedByUserId = _currentUser.UserId;
+        user.TrainerRejectionReason = string.IsNullOrWhiteSpace(request?.Reason) ? null : request.Reason.Trim();
+        user.UpdatedAtUtc = now;
+
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            var errors = updateResult.Errors.GroupBy(e => e.Code).ToDictionary(g => g.Key, g => g.Select(e => e.Description).ToArray());
+            throw new AppException(AppError.Validation("TRAINER_REJECTION_FAILED", "Failed to reject trainer."), errors);
+        }
+
+        if (await _userManager.IsInRoleAsync(user, RoleNames.Trainer))
+        {
+            await _userManager.RemoveFromRoleAsync(user, RoleNames.Trainer);
+        }
+
+        await RevokeActiveRefreshTokensAsync(user.Id, "Trainer rejected", cancellationToken);
+
+        var roles = (await _userManager.GetRolesAsync(user)).ToArray();
+        return IdentityUserMapper.ToSummaryDto(user, roles);
+    }
+
+    private async Task RevokeActiveRefreshTokensAsync(
+        string userId,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        var activeTokens = await _dbContext.RefreshTokens
+            .Where(rt => rt.UserId == userId && rt.RevokedAtUtc == null)
+            .ToListAsync(cancellationToken);
+
+        if (activeTokens.Count == 0)
+        {
+            return;
+        }
+
+        var now = _clock.UtcNow;
+        foreach (var token in activeTokens)
+        {
+            token.RevokedAtUtc = now;
+            token.RevokedReason = reason;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private void EnsureAdmin()
+    {
+        if (!_currentUser.Roles.Contains(RoleNames.Admin))
+        {
+            throw new AppException(AppError.Forbidden("FORBIDDEN", "Only administrators can perform this action."));
+        }
     }
 
     private void EnsureAdminOrOwner(string targetUserId)
@@ -153,16 +265,4 @@ public sealed class UserManagementService : IUserManagementService
             throw new AppException(AppError.Forbidden("FORBIDDEN", "You do not have permission to access this user record."));
         }
     }
-
-    private static UserSummaryDto MapUserSummary(ApplicationUser user, IReadOnlyCollection<string> roles) =>
-        new(
-            user.Id,
-            user.Email ?? string.Empty,
-            user.DisplayName,
-            user.PhoneNumber,
-            user.TimeZoneId,
-            user.IsActive,
-            user.EmailConfirmed,
-            roles,
-            user.CreatedAtUtc);
 }

@@ -48,7 +48,15 @@ public sealed record UserSummaryDto(
     bool IsActive,
     bool EmailConfirmed,
     IReadOnlyCollection<string> Roles,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    string TrainerApprovalStatus = nameof(Domain.TrainerApprovalStatus.None));
+
+public sealed record TrainerRegistrationResponse(
+    UserSummaryDto User,
+    string Message);
+
+public sealed record RejectTrainerRequest(
+    [MaxLength(500)] string? Reason = null);
 
 public sealed record AuthResponse(
     string AccessToken,

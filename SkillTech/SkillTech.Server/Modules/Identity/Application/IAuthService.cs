@@ -5,7 +5,11 @@ namespace SkillTech.Server.Modules.Identity.Application;
 public interface IAuthService
 {
     Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default);
+    Task<AuthResponse> RegisterStudentAsync(RegisterRequest request, CancellationToken cancellationToken = default);
+    Task<TrainerRegistrationResponse> RegisterTrainerAsync(RegisterRequest request, CancellationToken cancellationToken = default);
     Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default);
+    Task<AuthResponse> LoginStudentAsync(LoginRequest request, CancellationToken cancellationToken = default);
+    Task<AuthResponse> LoginTrainerAsync(LoginRequest request, CancellationToken cancellationToken = default);
     Task<AuthResponse> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken = default);
     Task LogoutAsync(LogoutRequest request, CancellationToken cancellationToken = default);
     Task<OperationMessageDto> ForgotPasswordAsync(ForgotPasswordRequest request, CancellationToken cancellationToken = default);
@@ -19,6 +23,8 @@ public interface IUserManagementService
     Task<UserSummaryDto> GetUserByIdAsync(string userId, CancellationToken cancellationToken = default);
     Task<UserSummaryDto> UpdateUserAsync(string userId, UpdateUserRequest request, CancellationToken cancellationToken = default);
     Task<UserSummaryDto> UpdateUserStatusAsync(string userId, UpdateUserStatusRequest request, CancellationToken cancellationToken = default);
+    Task<UserSummaryDto> ApproveTrainerAsync(string userId, CancellationToken cancellationToken = default);
+    Task<UserSummaryDto> RejectTrainerAsync(string userId, RejectTrainerRequest? request = null, CancellationToken cancellationToken = default);
 }
 
 public interface ITokenService

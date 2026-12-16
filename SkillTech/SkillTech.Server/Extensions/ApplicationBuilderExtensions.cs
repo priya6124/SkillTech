@@ -25,4 +25,16 @@ public static class ApplicationBuilderExtensions
         app.UseAuthorization();
         return app;
     }
+    // Swagger middleware configuration
+    public static WebApplication UseSwaggerDocumentation(
+        this WebApplication app)
+    {
+        if (app.Environment.IsDevelopment())
+        {
+            app.UseSwagger();
+            app.UseSwaggerUI();
+        }
+
+        return app;
+    }
 }

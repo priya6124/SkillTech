@@ -1,3 +1,4 @@
+
 using SkillTech.Server.Modules.Billing.API;
 using SkillTech.Server.Modules.Booking.API;
 using SkillTech.Server.Modules.Catalog.API;
@@ -11,12 +12,10 @@ using SkillTech.Server.Modules.Student.API;
 using SkillTech.Server.Modules.Trainer.API;
 using SkillTech.Server.Shared.Clock;
 using SkillTech.Server.Shared.Contracts;
+using Microsoft.OpenApi;
 
 namespace SkillTech.Server.Extensions;
 
-/// <summary>
-/// Centralizes dependency injection setup for Shared BuildingBlocks and all Modular Monolith modules.
-/// </summary>
 public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddSkillTechServices(
@@ -28,10 +27,38 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    private static IServiceCollection AddSharedBuildingBlocks(this IServiceCollection services)
+    // Swagger service registration
+    public static IServiceCollection AddSwaggerDocumentation(
+        this IServiceCollection services)
+    {
+        services.AddEndpointsApiExplorer();
+
+        services.AddSwaggerGen(options =>
+        {
+            options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+            {
+                Name = "Authorization",
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                In = ParameterLocation.Header,
+                Description = "Enter your JWT token"
+            });
+
+            options.AddSecurityRequirement(document =>
+                new OpenApiSecurityRequirement
+                {
+                    [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+                });
+        });
+
+        return services;
+    }
+
+    private static IServiceCollection AddSharedBuildingBlocks(
+        this IServiceCollection services)
     {
         services.AddSingleton<IClock, SystemClock>();
-        // Additional shared cross-cutting services (e.g., CorrelationContext, Outbox) can be registered here.
         return services;
     }
 

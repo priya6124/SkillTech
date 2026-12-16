@@ -24,6 +24,9 @@ public sealed class IdentityDbContext : IdentityDbContext<ApplicationUser, Appli
         {
             entity.Property(u => u.DisplayName).HasMaxLength(120).IsRequired();
             entity.Property(u => u.TimeZoneId).HasMaxLength(64).IsRequired();
+            entity.Property(u => u.TrainerApprovalStatus).HasConversion<string>().HasMaxLength(32);
+            entity.Property(u => u.TrainerReviewedByUserId).HasMaxLength(450);
+            entity.Property(u => u.TrainerRejectionReason).HasMaxLength(500);
         });
 
         builder.Entity<ApplicationRole>(entity =>
