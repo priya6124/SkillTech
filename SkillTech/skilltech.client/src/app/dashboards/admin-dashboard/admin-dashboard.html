@@ -1,0 +1,131 @@
+<div class="dash-shell">
+  <aside class="dash-sidebar" aria-label="Admin navigation">
+    <div class="dash-sidebar-brand">
+      <span class="brand-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3L2 8.5l10 5.5 10-5.5L12 3z" />
+          <path d="M6 11.2V16c0 2.2 2.7 4 6 4s6-1.8 6-4v-4.8" />
+        </svg>
+      </span>
+      <span>SkillTech</span>
+    </div>
+
+    <p class="dash-nav-label">Operations</p>
+    <nav class="dash-nav">
+      <button
+        *ngFor="let item of navItems"
+        type="button"
+        class="dash-nav-item"
+        [class.dash-nav-item--active]="activeNav() === item"
+        (click)="selectNav(item)">
+        <span>{{ item }}</span>
+      </button>
+    </nav>
+
+    <div class="dash-sidebar-footer" *ngIf="authService.currentUser() as user">
+      <div class="dash-user-mini">
+        <div class="dash-avatar" aria-hidden="true">{{ userInitials }}</div>
+        <div class="dash-user-meta">
+          <p class="dash-user-name">{{ user.displayName }}</p>
+          <p class="dash-user-role">{{ roleLabel }}</p>
+        </div>
+      </div>
+      <button type="button" class="dash-signout-side" (click)="signOut()" [disabled]="isLoggingOut()">
+        <span>{{ isLoggingOut() ? 'Signing out...' : 'Sign out' }}</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="dash-main">
+    <header class="dash-topbar">
+      <div>
+        <h1 class="dash-topbar-title">Admin Overview — {{ authService.currentUser()?.displayName || 'Administrator' }}</h1>
+        <p class="dash-topbar-sub">Monitor enrollments, trainer onboarding, branches, and platform performance.</p>
+      </div>
+      <div class="dash-topbar-actions">
+        <span class="dash-role-pill dash-role-pill--admin">{{ roleLabel }}</span>
+        <button type="button" class="btn btn-secondary" style="height: 36px; padding: 0 14px; font-size: 13px;" (click)="signOut()" [disabled]="isLoggingOut()">
+          Sign out
+        </button>
+      </div>
+    </header>
+
+    <main class="dash-content">
+      <section class="dash-stats-grid" aria-label="Platform metrics">
+        <article class="stat-card" *ngFor="let stat of stats">
+          <div class="stat-card-top">
+            <span class="stat-label">{{ stat.label }}</span>
+            <span
+              class="stat-icon"
+              [class.stat-icon--teal]="stat.tone === 'teal'"
+              [class.stat-icon--amber]="stat.tone === 'amber'"
+              [class.stat-icon--sky]="stat.tone === 'sky'"
+              aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 20V10" />
+                <path d="M12 20V4" />
+                <path d="M6 20v-6" />
+              </svg>
+            </span>
+          </div>
+          <div class="stat-value">{{ stat.value }}</div>
+          <div class="stat-hint">{{ stat.hint }}</div>
+        </article>
+      </section>
+
+      <section class="dash-grid">
+        <article class="dash-card">
+          <header class="dash-card-header">
+            <h2 class="dash-card-title">Trainer Approval Queue</h2>
+            <span class="dash-card-meta">Sample preview</span>
+          </header>
+          <div class="dash-table-wrap">
+            <table class="dash-table">
+              <thead>
+                <tr>
+                  <th>Applicant</th>
+                  <th>Skill Area</th>
+                  <th>Center</th>
+                  <th>Submitted</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let row of pendingApprovals">
+                  <td><strong>{{ row.name }}</strong></td>
+                  <td>{{ row.specialty }}</td>
+                  <td>{{ row.branch }}</td>
+                  <td>{{ row.submitted }}</td>
+                  <td><span class="dash-badge" [ngClass]="row.badge">{{ row.status }}</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="dash-card">
+          <header class="dash-card-header">
+            <h2 class="dash-card-title">Branch Utilization</h2>
+            <span class="dash-card-meta">This week</span>
+          </header>
+          <div class="dash-card-body">
+            <div class="dash-list">
+              <div class="dash-list-item" *ngFor="let item of utilization">
+                <div class="dash-list-row">
+                  <div>
+                    <p class="dash-item-title">{{ item.branch }}</p>
+                    <p class="dash-item-sub">{{ item.rooms }}</p>
+                  </div>
+                  <span class="dash-badge dash-badge--indigo">{{ item.percent }}%</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" [ngClass]="item.tone" [style.width.%]="item.percent"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+</div>

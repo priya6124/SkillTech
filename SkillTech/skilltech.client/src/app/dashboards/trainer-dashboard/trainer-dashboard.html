@@ -1,0 +1,126 @@
+<div class="dash-shell">
+  <aside class="dash-sidebar" aria-label="Trainer navigation">
+    <div class="dash-sidebar-brand">
+      <span class="brand-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3L2 8.5l10 5.5 10-5.5L12 3z" />
+          <path d="M6 11.2V16c0 2.2 2.7 4 6 4s6-1.8 6-4v-4.8" />
+        </svg>
+      </span>
+      <span>SkillTech</span>
+    </div>
+
+    <p class="dash-nav-label">Trainer Portal</p>
+    <nav class="dash-nav">
+      <button
+        *ngFor="let item of navItems"
+        type="button"
+        class="dash-nav-item"
+        [class.dash-nav-item--active]="activeNav() === item"
+        (click)="selectNav(item)">
+        <span>{{ item }}</span>
+      </button>
+    </nav>
+
+    <div class="dash-sidebar-footer" *ngIf="authService.currentUser() as user">
+      <div class="dash-user-mini">
+        <div class="dash-avatar" aria-hidden="true">{{ userInitials }}</div>
+        <div class="dash-user-meta">
+          <p class="dash-user-name">{{ user.displayName }}</p>
+          <p class="dash-user-role">Trainer</p>
+        </div>
+      </div>
+      <button type="button" class="dash-signout-side" (click)="signOut()" [disabled]="isLoggingOut()">
+        <span>{{ isLoggingOut() ? 'Signing out...' : 'Sign out' }}</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="dash-main">
+    <header class="dash-topbar">
+      <div>
+        <h1 class="dash-topbar-title">Trainer Workspace — {{ authService.currentUser()?.displayName || 'Instructor' }}</h1>
+        <p class="dash-topbar-sub">Manage your assigned sessions, availability, and student attendance.</p>
+      </div>
+      <div class="dash-topbar-actions">
+        <span class="dash-role-pill dash-role-pill--trainer">Trainer</span>
+        <button type="button" class="btn btn-secondary" style="height: 36px; padding: 0 14px; font-size: 13px;" (click)="signOut()" [disabled]="isLoggingOut()">
+          Sign out
+        </button>
+      </div>
+    </header>
+
+    <main class="dash-content">
+      <section class="dash-stats-grid" aria-label="Teaching summary">
+        <article class="stat-card" *ngFor="let stat of stats">
+          <div class="stat-card-top">
+            <span class="stat-label">{{ stat.label }}</span>
+            <span
+              class="stat-icon"
+              [class.stat-icon--teal]="stat.tone === 'teal'"
+              [class.stat-icon--amber]="stat.tone === 'amber'"
+              [class.stat-icon--sky]="stat.tone === 'sky'"
+              aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+            </span>
+          </div>
+          <div class="stat-value">{{ stat.value }}</div>
+          <div class="stat-hint">{{ stat.hint }}</div>
+        </article>
+      </section>
+
+      <section class="dash-grid">
+        <article class="dash-card">
+          <header class="dash-card-header">
+            <h2 class="dash-card-title">Today&apos;s Teaching Schedule</h2>
+            <span class="dash-card-meta">Sample preview</span>
+          </header>
+          <div class="dash-card-body">
+            <div class="dash-list">
+              <div class="dash-list-item" *ngFor="let item of schedule">
+                <div class="dash-list-row">
+                  <p class="dash-item-title">{{ item.course }}</p>
+                  <span class="dash-badge" [ngClass]="item.badge">{{ item.status }}</span>
+                </div>
+                <p class="dash-item-sub">{{ item.time }} &middot; {{ item.learners }}</p>
+                <p class="dash-item-sub">{{ item.room }}</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="dash-card">
+          <header class="dash-card-header">
+            <h2 class="dash-card-title">Recent Students</h2>
+            <span class="dash-card-meta">Attendance</span>
+          </header>
+          <div class="dash-table-wrap">
+            <table class="dash-table">
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Course</th>
+                  <th>Attendance</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let learner of learners">
+                  <td><strong>{{ learner.name }}</strong></td>
+                  <td>{{ learner.track }}</td>
+                  <td>{{ learner.attendance }}</td>
+                  <td><span class="dash-badge" [ngClass]="learner.badge">{{ learner.status }}</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+</div>

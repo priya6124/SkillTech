@@ -1,0 +1,95 @@
+<div class="auth-shell">
+  <!-- Left Brand Panel (Desktop) -->
+  <aside class="auth-brand-panel" aria-label="About SkillTech">
+    <a class="brand-mark" routerLink="/login">
+      <span class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3L2 8.5l10 5.5 10-5.5L12 3z" />
+          <path d="M6 11.2V16c0 2.2 2.7 4 6 4s6-1.8 6-4v-4.8" />
+        </svg>
+      </span>
+      <span>SkillTech</span>
+    </a>
+
+    <div class="brand-content">
+      <div class="brand-eyebrow">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+        <span>Skill Learning &amp; Training Platform</span>
+      </div>
+
+      <h1 class="brand-headline">Master skills with structured, instructor-led training.</h1>
+      <p class="brand-subtitle">
+        One unified platform for students, approved trainers, and administrators to discover courses, manage schedules, and track progress.
+      </p>
+
+      <ul class="brand-features">
+        <li class="brand-feature">
+          <span class="brand-feature-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+          </span>
+          <div>
+            <p class="brand-feature-title">Conflict-free scheduling</p>
+            <p class="brand-feature-desc">Real-time room, trainer, and cohort coordination with safe reservations.</p>
+          </div>
+        </li>
+
+        <li class="brand-feature">
+          <span class="brand-feature-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <polyline points="16 11 18 13 22 9" />
+            </svg>
+          </span>
+          <div>
+            <p class="brand-feature-title">Verified instructors &amp; roles</p>
+            <p class="brand-feature-desc">Role-based portals with admin-approved trainer onboarding and auditability.</p>
+          </div>
+        </li>
+
+        <li class="brand-feature">
+          <span class="brand-feature-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+            </svg>
+          </span>
+          <div>
+            <p class="brand-feature-title">Progress &amp; attendance tracking</p>
+            <p class="brand-feature-desc">Follow course milestones, session attendance, and learner growth across music, dance, and more.</p>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <div class="brand-footer">
+      <span>&copy; {{ currentYear }} SkillTech Platform</span>
+      <span>Secure Access</span>
+    </div>
+  </aside>
+
+  <!-- Right Auth Form Panel -->
+  <main class="auth-form-panel">
+    <div class="auth-mobile-brand">
+      <a class="brand-mark" routerLink="/login">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3L2 8.5l10 5.5 10-5.5L12 3z" />
+            <path d="M6 11.2V16c0 2.2 2.7 4 6 4s6-1.8 6-4v-4.8" />
+          </svg>
+        </span>
+        <span>SkillTech</span>
+      </a>
+    </div>
+
+    <div class="auth-card" [class.auth-card--wide]="wide">
+      <ng-content></ng-content>
+    </div>
+  </main>
+</div>

@@ -1,0 +1,339 @@
+<app-auth-layout [wide]="true">
+  <!-- Trainer pending approval confirmation state -->
+  <ng-container *ngIf="trainerSubmission() as submission; else registerFormTpl">
+    <div class="status-card">
+      <div class="status-badge-icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <polyline points="12 6 12 12 16 14" />
+        </svg>
+      </div>
+
+      <h2 class="auth-title">Application submitted</h2>
+      <p class="auth-description">{{ submission.message }}</p>
+
+      <div class="status-summary">
+        <div class="status-summary-row">
+          <span class="status-summary-label">Name</span>
+          <span class="status-summary-value">{{ submission.user.displayName }}</span>
+        </div>
+        <div class="status-summary-row">
+          <span class="status-summary-label">Email</span>
+          <span class="status-summary-value">{{ submission.user.email }}</span>
+        </div>
+        <div class="status-summary-row">
+          <span class="status-summary-label">Approval status</span>
+          <span class="status-summary-value">{{ submission.user.trainerApprovalStatus }}</span>
+        </div>
+        <div class="status-summary-row">
+          <span class="status-summary-label">Time zone</span>
+          <span class="status-summary-value">{{ submission.user.timeZoneId }}</span>
+        </div>
+      </div>
+
+      <a class="btn btn-primary" routerLink="/login">Back to sign in</a>
+    </div>
+  </ng-container>
+
+  <!-- Registration Form -->
+  <ng-template #registerFormTpl>
+    <header class="auth-header">
+      <h2 class="auth-title">Create your account</h2>
+      <p class="auth-description">
+        {{
+          accountType() === 'student'
+            ? 'Join SkillTech as a learner and start immediately.'
+            : 'Apply to teach on SkillTech. Accounts require admin approval.'
+        }}
+      </p>
+    </header>
+
+    <div class="role-tabs" role="tablist" aria-label="Account type">
+      <button
+        type="button"
+        role="tab"
+        class="role-tab"
+        [class.role-tab--active]="accountType() === 'student'"
+        [attr.aria-selected]="accountType() === 'student'"
+        (click)="selectAccountType('student')">
+        Student
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="role-tab"
+        [class.role-tab--active]="accountType() === 'trainer'"
+        [attr.aria-selected]="accountType() === 'trainer'"
+        (click)="selectAccountType('trainer')">
+        Trainer
+      </button>
+    </div>
+
+    <div *ngIf="accountType() === 'trainer'" class="auth-alert auth-alert--warning" role="note">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+      </svg>
+      <div class="alert-body">
+        <p class="alert-message">
+          Trainer registrations are created with <strong>Pending</strong> status. You can sign in once an administrator approves your account.
+        </p>
+      </div>
+    </div>
+
+    <div *ngIf="error() as err" class="auth-alert auth-alert--error" role="alert">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <line x1="12" y1="8" x2="12" y2="12" />
+        <line x1="12" y1="16" x2="12.01" y2="16" />
+      </svg>
+      <div class="alert-body">
+        <p class="alert-title">{{ err.title }}</p>
+        <p class="alert-message">{{ err.message }}</p>
+        <ul *ngIf="err.validationMessages.length" class="alert-list">
+          <li *ngFor="let msg of err.validationMessages">{{ msg }}</li>
+        </ul>
+        <p *ngIf="err.code || err.traceId" class="alert-meta">
+          <span *ngIf="err.code">Code: {{ err.code }}</span>
+          <span *ngIf="err.code && err.traceId"> &middot; </span>
+          <span *ngIf="err.traceId">Trace: {{ err.traceId }}</span>
+        </p>
+      </div>
+    </div>
+
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+      <div class="form-field">
+        <label class="form-label" for="register-name">Full name</label>
+        <div class="input-wrapper">
+          <span class="input-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          </span>
+          <input
+            id="register-name"
+            type="text"
+            formControlName="displayName"
+            class="form-control"
+            placeholder="Alex Johnson"
+            autocomplete="name"
+            [class.is-invalid]="displayNameControl.invalid && (displayNameControl.dirty || displayNameControl.touched)"
+            [attr.aria-invalid]="displayNameControl.invalid && (displayNameControl.dirty || displayNameControl.touched)" />
+        </div>
+        <p class="field-error" *ngIf="displayNameControl.touched && displayNameControl.hasError('required')">
+          Full name is required.
+        </p>
+        <p class="field-error" *ngIf="displayNameControl.touched && displayNameControl.hasError('minlength')">
+          Name must be at least 2 characters.
+        </p>
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="register-email">Email address</label>
+        <div class="input-wrapper">
+          <span class="input-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+              <polyline points="22,6 12,13 2,6" />
+            </svg>
+          </span>
+          <input
+            id="register-email"
+            type="email"
+            formControlName="email"
+            class="form-control"
+            placeholder="you@skilltech.com"
+            autocomplete="email"
+            [class.is-invalid]="emailControl.invalid && (emailControl.dirty || emailControl.touched)"
+            [attr.aria-invalid]="emailControl.invalid && (emailControl.dirty || emailControl.touched)" />
+        </div>
+        <p class="field-error" *ngIf="emailControl.touched && emailControl.hasError('required')">
+          Email address is required.
+        </p>
+        <p class="field-error" *ngIf="emailControl.touched && emailControl.hasError('email')">
+          Enter a valid email address.
+        </p>
+      </div>
+
+      <div class="form-row">
+        <div class="form-field">
+          <label class="form-label" for="register-phone">
+            Phone <span class="label-optional">(optional)</span>
+          </label>
+          <div class="input-wrapper">
+            <span class="input-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+              </svg>
+            </span>
+            <input
+              id="register-phone"
+              type="tel"
+              formControlName="phoneNumber"
+              class="form-control"
+              placeholder="+1 555 010 9999"
+              autocomplete="tel"
+              [class.is-invalid]="phoneNumberControl.invalid && (phoneNumberControl.dirty || phoneNumberControl.touched)" />
+          </div>
+          <p class="field-error" *ngIf="phoneNumberControl.touched && phoneNumberControl.hasError('pattern')">
+            Enter a valid phone number.
+          </p>
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="register-timezone">Time zone</label>
+          <select id="register-timezone" formControlName="timeZoneId" class="form-control form-control--no-icon">
+            <option *ngFor="let tz of timeZones" [value]="tz">{{ tz }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="register-password">Password</label>
+        <div class="input-wrapper">
+          <span class="input-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </span>
+          <input
+            id="register-password"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            class="form-control form-control--has-action"
+            placeholder="Create a strong password"
+            autocomplete="new-password"
+            [class.is-invalid]="passwordControl.invalid && (passwordControl.dirty || passwordControl.touched)"
+            [attr.aria-invalid]="passwordControl.invalid && (passwordControl.dirty || passwordControl.touched)" />
+          <button
+            type="button"
+            class="input-action-btn"
+            (click)="togglePasswordVisibility()"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'">
+            <svg *ngIf="!showPassword()" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <svg *ngIf="showPassword()" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+              <line x1="1" y1="1" x2="23" y2="23" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="password-rules" aria-label="Password requirements">
+          <div class="password-rule" [class.password-rule--met]="hasMinLength">
+            <span class="password-rule-dot" aria-hidden="true">
+              <svg *ngIf="hasMinLength" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <svg *ngIf="!hasMinLength" width="8" height="8" viewBox="0 0 8 8" fill="currentColor">
+                <circle cx="4" cy="4" r="3" />
+              </svg>
+            </span>
+            <span>8+ characters</span>
+          </div>
+          <div class="password-rule" [class.password-rule--met]="hasUppercase">
+            <span class="password-rule-dot" aria-hidden="true">
+              <svg *ngIf="hasUppercase" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <svg *ngIf="!hasUppercase" width="8" height="8" viewBox="0 0 8 8" fill="currentColor">
+                <circle cx="4" cy="4" r="3" />
+              </svg>
+            </span>
+            <span>Uppercase letter</span>
+          </div>
+          <div class="password-rule" [class.password-rule--met]="hasLowercase">
+            <span class="password-rule-dot" aria-hidden="true">
+              <svg *ngIf="hasLowercase" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <svg *ngIf="!hasLowercase" width="8" height="8" viewBox="0 0 8 8" fill="currentColor">
+                <circle cx="4" cy="4" r="3" />
+              </svg>
+            </span>
+            <span>Lowercase letter</span>
+          </div>
+          <div class="password-rule" [class.password-rule--met]="hasDigit">
+            <span class="password-rule-dot" aria-hidden="true">
+              <svg *ngIf="hasDigit" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <svg *ngIf="!hasDigit" width="8" height="8" viewBox="0 0 8 8" fill="currentColor">
+                <circle cx="4" cy="4" r="3" />
+              </svg>
+            </span>
+            <span>At least one number</span>
+          </div>
+        </div>
+
+        <p class="field-error" *ngIf="passwordControl.touched && passwordControl.hasError('required')">
+          Password is required.
+        </p>
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="register-confirm-password">Confirm password</label>
+        <div class="input-wrapper">
+          <span class="input-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+          </span>
+          <input
+            id="register-confirm-password"
+            [type]="showConfirmPassword() ? 'text' : 'password'"
+            formControlName="confirmPassword"
+            class="form-control form-control--has-action"
+            placeholder="Re-enter your password"
+            autocomplete="new-password"
+            [class.is-invalid]="(confirmPasswordControl.invalid || form.hasError('passwordMismatch')) && (confirmPasswordControl.dirty || confirmPasswordControl.touched)" />
+          <button
+            type="button"
+            class="input-action-btn"
+            (click)="toggleConfirmPasswordVisibility()"
+            [attr.aria-label]="showConfirmPassword() ? 'Hide password' : 'Show password'">
+            <svg *ngIf="!showConfirmPassword()" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <svg *ngIf="showConfirmPassword()" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+              <line x1="1" y1="1" x2="23" y2="23" />
+            </svg>
+          </button>
+        </div>
+        <p class="field-error" *ngIf="confirmPasswordControl.touched && confirmPasswordControl.hasError('required')">
+          Please confirm your password.
+        </p>
+        <p class="field-error" *ngIf="confirmPasswordControl.touched && form.hasError('passwordMismatch')">
+          Passwords do not match.
+        </p>
+      </div>
+
+      <button type="submit" class="btn btn-primary" [disabled]="isSubmitting()">
+        <span *ngIf="isSubmitting()" class="spinner" aria-hidden="true"></span>
+        <span>
+          {{
+            isSubmitting()
+              ? accountType() === 'trainer'
+                ? 'Submitting application...'
+                : 'Creating account...'
+              : accountType() === 'trainer'
+                ? 'Submit trainer application'
+                : 'Create student account'
+          }}
+        </span>
+      </button>
+    </form>
+
+    <div class="auth-switch">
+      <span>Already have an account?</span>
+      <a routerLink="/login">Sign in</a>
+    </div>
+  </ng-template>
+</app-auth-layout>
