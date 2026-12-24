@@ -20,6 +20,7 @@ public interface IAuthService
 public interface IUserManagementService
 {
     Task<IReadOnlyList<UserSummaryDto>> GetUsersAsync(int pageNumber, int pageSize, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<UserSummaryDto>> GetTrainersAsync(TrainerApprovalStatus? status = null, int pageNumber = 1, int pageSize = 20, CancellationToken cancellationToken = default);
     Task<UserSummaryDto> GetUserByIdAsync(string userId, CancellationToken cancellationToken = default);
     Task<UserSummaryDto> UpdateUserAsync(string userId, UpdateUserRequest request, CancellationToken cancellationToken = default);
     Task<UserSummaryDto> UpdateUserStatusAsync(string userId, UpdateUserStatusRequest request, CancellationToken cancellationToken = default);

@@ -200,5 +200,15 @@ public class RoleBasedAuthTests
         var rejectedLoginEx = await Assert.ThrowsAsync<AppException>(() =>
             authService.LoginTrainerAsync(new LoginRequest(rejectedEmail, "TrainerPass1!")));
         Assert.Equal(ErrorType.Forbidden, rejectedLoginEx.Error.Type);
+
+        // 9. Admin can query all trainers (excluding Student/Admin) and filter by approval status
+        var allTrainers = await userManagement.GetTrainersAsync(pageSize: 100);
+        Assert.Contains(allTrainers, t => t.Email == trainerEmail && t.TrainerApprovalStatus == nameof(TrainerApprovalStatus.Approved));
+        Assert.Contains(allTrainers, t => t.Email == rejectedEmail && t.TrainerApprovalStatus == nameof(TrainerApprovalStatus.Rejected));
+        Assert.DoesNotContain(allTrainers, t => t.Email == studentEmail || t.Email == adminEmail);
+
+        var approvedOnly = await userManagement.GetTrainersAsync(TrainerApprovalStatus.Approved, pageSize: 100);
+        Assert.Contains(approvedOnly, t => t.Email == trainerEmail);
+        Assert.DoesNotContain(approvedOnly, t => t.Email == rejectedEmail);
     }
 }

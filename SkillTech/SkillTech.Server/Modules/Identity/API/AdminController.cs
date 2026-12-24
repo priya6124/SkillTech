@@ -33,6 +33,21 @@ public sealed class AdminController : ControllerBase
         return Ok(new ApiResponse<IReadOnlyList<UserSummaryDto>>(users, GetTraceId()));
     }
 
+    [HttpGet("trainers")]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<UserSummaryDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<UserSummaryDto>>>> GetTrainers(
+        [FromQuery] TrainerApprovalStatus? status = null,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var trainers = await _userManagementService.GetTrainersAsync(status, pageNumber, pageSize, cancellationToken);
+        return Ok(new ApiResponse<IReadOnlyList<UserSummaryDto>>(trainers, GetTraceId()));
+    }
+
     [HttpPost("trainers/{id}/approve")]
     [ProducesResponseType(typeof(ApiResponse<UserSummaryDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

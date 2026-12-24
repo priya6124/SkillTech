@@ -37,11 +37,43 @@ public sealed class UserManagementService : IUserManagementService
         int pageSize,
         CancellationToken cancellationToken = default)
     {
+        return await QueryUsersAsync(_userManager.Users.AsNoTracking(), pageNumber, pageSize, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<UserSummaryDto>> GetTrainersAsync(
+        TrainerApprovalStatus? status = null,
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureAdmin();
+
+        if (status == TrainerApprovalStatus.None)
+        {
+            throw new AppException(AppError.Validation(
+                "INVALID_TRAINER_STATUS_FILTER",
+                "Status filter must be Pending, Approved, or Rejected."));
+        }
+
+        var query = _userManager.Users
+            .AsNoTracking()
+            .Where(u => status.HasValue
+                ? u.TrainerApprovalStatus == status.Value
+                : u.TrainerApprovalStatus != TrainerApprovalStatus.None);
+
+        return await QueryUsersAsync(query, pageNumber, pageSize, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<UserSummaryDto>> QueryUsersAsync(
+        IQueryable<ApplicationUser> query,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
         var safePage = pageNumber < 1 ? 1 : pageNumber;
         var safeSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
-        var users = await _userManager.Users
-            .AsNoTracking()
+        var users = await query
             .OrderBy(u => u.Email)
             .ThenBy(u => u.Id)
             .Skip((safePage - 1) * safeSize)
